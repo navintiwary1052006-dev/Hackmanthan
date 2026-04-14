@@ -1,0 +1,81 @@
+// ============================= // 1. NEXT.JS FRONTEND (APP ROUTER) // =============================
+
+// app/page.js 'use client' import { useState } from 'react'
+
+export default function Home() { const [message, setMessage] = useState('') const [chat, setChat] = useState([]) const [loading, setLoading] = useState(false)
+
+const sendMessage = async () => { if (!message) return
+
+const newChat = [...chat, { role: 'user', text: message }]
+setChat(newChat)
+setMessage('')
+setLoading(true)
+
+const res = await fetch('http://localhost:8000/chat', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ message })
+})
+
+const data = await res.json()
+
+setChat([...newChat, { role: 'ai', text: data.reply }])
+setLoading(false)
+
+}
+
+return ( <div className="p-6 max-w-xl mx-auto"> <h1 className="text-2xl font-bold mb-4">MediMind 🧠</h1>
+
+<div className="border p-4 h-96 overflow-y-auto mb-4">
+    {chat.map((c, i) => (
+      <div key={i} className={c.role === 'user' ? 'text-right' : 'text-left'}>
+        <p className="my-2">{c.text}</p>
+      </div>
+    ))}
+    {loading && <p>Typing...</p>}
+  </div>
+
+  <div className="flex gap-2">
+    <input
+      className="border p-2 flex-1"
+      value={message}
+      onChange={(e) => setMessage(e.target.value)}
+      placeholder="Ask your health question..."
+    />
+    <button onClick={sendMessage} className="bg-blue-500 text-white px-4">
+      Send
+    </button>
+  </div>
+</div>
+
+) }
+
+// ============================= // 2. FASTAPI BACKEND // =============================
+
+// main.py from fastapi import FastAPI from pydantic import BaseModel import requests
+
+app = FastAPI()
+
+class ChatRequest(BaseModel): message: str
+
+ANTHROPIC_API_KEY = "YOUR_API_KEY"
+
+@app.post("/chat") def chat(req: ChatRequest): response = requests.post( "https://api.anthropic.com/v1/messages", headers={ "x-api-key": ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" }, json={ "model": "claude-3-sonnet-20240229", "max_tokens": 300, "messages": [ {"role": "user", "content": req.message} ] } )
+
+data = response.json()
+
+reply = data['content'][0]['text'] if 'content' in data else "Error"
+
+return {"reply": reply}
+
+// ============================= // 3. SIMPLE MEMORY (LOCAL VECTOR MOCK) // =============================
+
+// memory.js let memoryStore = []
+
+export function addMemory(text) { memoryStore.push(text) }
+
+export function getMemory() { return memoryStore }
+
+// ============================= // 4. HINDSIGHT (BASIC LOGIC) // =============================
+
+// hindsight.js export function generateInsight(chatHistory) { return chatHistory.slice(-3).map((c, i) => ({ insight: Learned from message ${i + 1},
